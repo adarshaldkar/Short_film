@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>181 Emergency Response Center</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 /* ============================================
    RESET & BASE
@@ -41,6 +42,109 @@ html, body {
   font-family: var(--font-body);
   font-weight: 400;
 }
+
+/* ============================================
+   PEER CONNECTION BAR
+   ============================================ */
+#peer-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10000;
+  height: 44px;
+  background: rgba(10, 14, 39, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(0, 212, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 20px;
+  font-family: var(--font-body);
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+#peer-bar.connected {
+  background: rgba(10, 14, 39, 0.85);
+}
+
+#peer-bar .peer-label {
+  font-family: var(--font-header);
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: rgba(0, 212, 255, 0.6);
+  white-space: nowrap;
+}
+
+#peer-bar input {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 6px;
+  padding: 5px 12px;
+  color: var(--accent-white);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  width: 160px;
+  outline: none;
+  letter-spacing: 1px;
+  transition: border-color 0.2s;
+}
+
+#peer-bar input:focus {
+  border-color: rgba(0, 212, 255, 0.5);
+}
+
+#peer-bar input::placeholder {
+  color: rgba(224, 232, 255, 0.25);
+  font-weight: 400;
+}
+
+#peer-bar button {
+  background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,136,255,0.1));
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  border-radius: 6px;
+  padding: 5px 16px;
+  color: var(--accent-cyan);
+  font-family: var(--font-header);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+#peer-bar button:hover {
+  background: linear-gradient(135deg, rgba(0,212,255,0.25), rgba(0,136,255,0.2));
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.15);
+}
+
+#peer-bar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#peer-bar .peer-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(224, 232, 255, 0.5);
+  white-space: nowrap;
+}
+
+#peer-bar .peer-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: rgba(224, 232, 255, 0.3);
+  flex-shrink: 0;
+}
+
+#peer-bar .peer-dot.dot-hosting { background: #ffaa00; box-shadow: 0 0 8px rgba(255,170,0,0.4); }
+#peer-bar .peer-dot.dot-connecting { background: #ffaa00; box-shadow: 0 0 8px rgba(255,170,0,0.4); animation: dotPulse 0.8s infinite; }
+#peer-bar .peer-dot.dot-connected { background: #00ff88; box-shadow: 0 0 8px rgba(0,255,136,0.4); }
+#peer-bar .peer-dot.dot-error { background: #ff3366; box-shadow: 0 0 8px rgba(255,51,102,0.4); }
 
 /* ============================================
    SCANLINE + CRT OVERLAY
@@ -86,7 +190,8 @@ html, body {
    ============================================ */
 #dashboard {
   position: relative; z-index: 1;
-  width: 100vw; height: 100vh;
+  width: 100vw; height: calc(100vh - 44px);
+  margin-top: 44px;
   display: grid;
   grid-template-columns: 1fr 1.4fr 1fr;
   grid-template-rows: 60px 1fr 1fr;
@@ -1121,6 +1226,17 @@ html, body {
 </head>
 <body>
 
+<!-- Peer Connection Bar -->
+<div id="peer-bar">
+  <span class="peer-label">REMOTE SYNC</span>
+  <input type="text" id="peerRoomCode" placeholder="Room code…" maxlength="20">
+  <button id="peerConnectBtn" onclick="connectToHost()">CONNECT</button>
+  <div class="peer-status">
+    <div class="peer-dot" id="peerDot"></div>
+    <span id="peerStatusText">Not connected</span>
+  </div>
+</div>
+
 <!-- Overlays -->
 <div id="scanline-overlay"></div>
 <div id="flicker-overlay"></div>
@@ -1338,6 +1454,7 @@ html, body {
 
 <!-- External shared state -->
 <script src="js/shared.js"></script>
+<script src="js/peer-sync.js"></script>
 
 <script>
 // ============================================
@@ -1371,16 +1488,18 @@ html, body {
 
   // Listen for state changes
   onStateChange((newState) => {
-    handleStateChange(prevState, newState);
+    const oldPrev = prevState;
     prevState = JSON.parse(JSON.stringify(newState));
+    try { handleStateChange(oldPrev, newState); } catch(e) { console.error('State change error:', e); }
   });
 
   // Also poll every 500ms as backup
   setInterval(() => {
     const s = getState();
     if (s.timestamp !== prevState.timestamp) {
-      handleStateChange(prevState, s);
+      const oldPrev = prevState;
       prevState = JSON.parse(JSON.stringify(s));
+      try { handleStateChange(oldPrev, s); } catch(e) { console.error('State poll error:', e); }
     }
   }, 500);
 
@@ -1716,7 +1835,9 @@ html, body {
       if (call.locationTracked) {
         locEl.textContent = call.location;
         locEl.classList.remove('value-hidden');
-        coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+        if (call.lat != null && call.lng != null) {
+          coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+        }
       } else {
         locEl.textContent = '••••••••••';
         locEl.classList.add('value-hidden');
@@ -1755,7 +1876,9 @@ html, body {
             const state = getState();
             const call = state.calls[key];
             const coordsEl = document.getElementById(`info-coords-${key}`);
-            coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+            if (call.lat != null && call.lng != null) {
+              coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+            }
           }
         }
       }, 40);
@@ -1884,6 +2007,16 @@ html, body {
 
     idle.style.display = 'none';
 
+    // Detect reset (dialogue count decreased) — re-render from scratch
+    if (state.dialogues.length < renderedDialogueCount) {
+      container.innerHTML = '';
+      container.appendChild(idle);
+      idle.style.display = 'none';
+      renderedDialogueCount = 0;
+      dialogueQueue = [];
+      animatingDialogue = false;
+    }
+
     // Get new dialogues
     const newDialogues = state.dialogues.slice(renderedDialogueCount);
     if (newDialogues.length === 0) return;
@@ -1963,6 +2096,49 @@ html, body {
   }
 
 })();
+
+// ---- PEER CONNECTION (Display = Client) ----
+function connectToHost() {
+  var code = document.getElementById('peerRoomCode').value.trim();
+  if (!code) return;
+  document.getElementById('peerConnectBtn').disabled = true;
+  document.getElementById('peerRoomCode').disabled = true;
+  initPeerClient(code, function(status, detail) {
+    var dot = document.getElementById('peerDot');
+    var text = document.getElementById('peerStatusText');
+    var bar = document.getElementById('peer-bar');
+    dot.className = 'peer-dot';
+    switch(status) {
+      case 'connecting':
+        dot.classList.add('dot-connecting');
+        text.textContent = 'Connecting…';
+        break;
+      case 'connected':
+        dot.classList.add('dot-connected');
+        text.textContent = 'Connected ✓';
+        bar.classList.add('connected');
+        break;
+      case 'disconnected':
+        text.textContent = 'Disconnected';
+        document.getElementById('peerConnectBtn').disabled = false;
+        document.getElementById('peerRoomCode').disabled = false;
+        bar.classList.remove('connected');
+        break;
+      case 'error':
+        dot.classList.add('dot-error');
+        text.textContent = detail || 'Error';
+        document.getElementById('peerConnectBtn').disabled = false;
+        document.getElementById('peerRoomCode').disabled = false;
+        bar.classList.remove('connected');
+        break;
+    }
+  });
+}
+
+// Allow pressing Enter to connect
+document.getElementById('peerRoomCode').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') connectToHost();
+});
 </script>
 
 </body>

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>181 Control Panel - Operator Console</title>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     /* ========== RESET & BASE ========== */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -390,6 +391,97 @@
     .state-value.status-enroute { color: #339af0; }
     .state-value.status-arrived { color: #51cf66; }
 
+    /* ========== PEER CONNECTION CARD ========== */
+    .peer-card {
+      background: linear-gradient(135deg, rgba(0,195,255,0.06), rgba(0,255,213,0.03));
+      border: 1px solid rgba(0,195,255,0.2);
+    }
+
+    .peer-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .peer-row input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(0,195,255,0.2);
+      border-radius: 6px;
+      padding: 8px 14px;
+      color: #e0e6ff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      width: 180px;
+      outline: none;
+      letter-spacing: 1px;
+      transition: border-color 0.2s;
+    }
+
+    .peer-row input:focus {
+      border-color: rgba(0,195,255,0.5);
+    }
+
+    .peer-row input::placeholder {
+      color: rgba(224,232,255,0.25);
+      font-weight: 400;
+    }
+
+    .peer-host-btn {
+      background: linear-gradient(135deg, rgba(0,195,255,0.2), rgba(0,255,213,0.12));
+      border: 1px solid rgba(0,195,255,0.35);
+      border-radius: 8px;
+      padding: 8px 24px;
+      color: #00ffd5;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      transition: all 0.25s;
+      text-transform: uppercase;
+    }
+
+    .peer-host-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(0,195,255,0.3), rgba(0,255,213,0.2));
+      box-shadow: 0 0 20px rgba(0,255,213,0.12);
+    }
+
+    .peer-host-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .peer-status-display {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.5);
+      margin-left: auto;
+    }
+
+    .peer-status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.2);
+      flex-shrink: 0;
+    }
+
+    .peer-status-dot.s-hosting { background: #ffaa00; box-shadow: 0 0 8px rgba(255,170,0,0.4); animation: pulse-dot 1.5s infinite; }
+    .peer-status-dot.s-connecting { background: #ffaa00; box-shadow: 0 0 8px rgba(255,170,0,0.4); animation: pulse-dot 0.6s infinite; }
+    .peer-status-dot.s-connected { background: #00ff88; box-shadow: 0 0 10px rgba(0,255,136,0.5); }
+    .peer-status-dot.s-error { background: #ff4444; box-shadow: 0 0 8px rgba(255,68,68,0.4); }
+
+    .peer-hint {
+      font-size: 11px;
+      color: rgba(255,255,255,0.3);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
     /* ========== RESET BUTTON ========== */
     .reset-section {
       display: flex;
@@ -450,6 +542,20 @@
   </div>
 
   <div class="container">
+
+    <!-- PEER CONNECTION -->
+    <div class="card peer-card">
+      <div class="card-title">📡 Remote Sync — Cross-Device</div>
+      <div class="peer-row">
+        <input type="text" id="peerRoomCode" placeholder="Enter room code…" maxlength="20" onkeydown="if(event.key==='Enter')hostRoom()">
+        <button class="peer-host-btn" id="peerHostBtn" onclick="hostRoom()">🔗 Host Room</button>
+        <div class="peer-status-display">
+          <div class="peer-status-dot" id="peerDot"></div>
+          <span id="peerStatusText">Not connected</span>
+        </div>
+      </div>
+      <div class="peer-hint">Enter a room code and click Host. Then enter the <strong>same code</strong> on the Display screen to sync across devices.</div>
+    </div>
 
     <!-- QUICK ACTIONS -->
     <div class="card">
@@ -589,6 +695,7 @@
 
   <!-- SHARED STATE -->
   <script src="js/shared.js"></script>
+  <script src="js/peer-sync.js"></script>
 
   <script>
     // ============================================
@@ -732,7 +839,7 @@
       }, 2000));
 
       dispatchTimers.push(setTimeout(() => {
-        addDialogue('System', '🚔 Units approaching target location from MG Road corridor', 'dispatch');
+        addDialogue('System', '🚔 Units approaching target location from White Town corridor', 'dispatch');
       }, 4000));
 
       dispatchTimers.push(setTimeout(() => {
@@ -764,8 +871,8 @@
       { t: 0,    fn: () => actionIncomingAdarsh() },
       { t: 3000, fn: () => actionAcceptCall() },
       { t: 5000, fn: () => addDialogue('Operator', 'This is 181 Women Safety Helpline. How can I help you?', 'normal') },
-      { t: 8000, fn: () => addDialogue('Nila', 'Please help! My friend is being followed by someone on MG Road!', 'normal') },
-      { t: 11000, fn: () => addDialogue('Operator', 'Stay calm. Can you tell me exactly where on MG Road?', 'normal') },
+      { t: 8000, fn: () => addDialogue('Nila', 'Please help! My friend is being followed by someone near White Town!', 'normal') },
+      { t: 11000, fn: () => addDialogue('Operator', 'Stay calm. Can you tell me exactly where near White Town?', 'normal') },
       { t: 14000, fn: () => actionShowCallerId() },
       { t: 17000, fn: () => addDialogue('Nila', 'Near the Metro Station... she called me scared... please hurry!', 'normal') },
       { t: 20000, fn: () => actionTrackLocation() },
@@ -774,14 +881,14 @@
       { t: 31000, fn: () => addDialogue('System', 'ALERT: Second call from nearby location detected', 'alert') },
       { t: 34000, fn: () => actionSwitchCall() },
       { t: 37000, fn: () => addDialogue('Operator', '181 Helpline. Are you safe?', 'normal') },
-      { t: 40000, fn: () => addDialogue('Chithra', 'I saw a girl being followed near Koramangala... the man looked aggressive!', 'normal') },
+      { t: 40000, fn: () => addDialogue('Chithra', 'I saw a girl being followed near Pavandhur... the man looked aggressive!', 'normal') },
       { t: 43000, fn: () => { actionTrackLocation(); actionShowCallerId(); } },
       { t: 47000, fn: () => addDialogue('Operator', 'Can you describe the person following her?', 'normal') },
       { t: 50000, fn: () => addDialogue('Chithra', 'Tall, wearing a dark jacket... he has been following her for 3 blocks', 'normal') },
       { t: 53000, fn: () => actionMergeCalls() },
       { t: 56000, fn: () => addDialogue('Operator', 'I am connecting both of you. Nila, Chithra — can you both confirm the location?', 'normal') },
-      { t: 60000, fn: () => addDialogue('Nila', 'Yes! She is near MG Road Metro!', 'normal') },
-      { t: 63000, fn: () => addDialogue('Chithra', 'I can see her from the Koramangala side!', 'normal') },
+      { t: 60000, fn: () => addDialogue('Nila', 'Yes! She is near White Town!', 'normal') },
+      { t: 63000, fn: () => addDialogue('Chithra', 'I can see her from the Pavandhur side!', 'normal') },
       { t: 66000, fn: () => actionDispatchPolice() },
       { t: 70000, fn: () => addDialogue('Operator', 'Police unit has been dispatched. Both of you stay safe and stay on the line.', 'normal') },
       { t: 75000, fn: () => addDialogue('System', 'SITUATION UPDATE: Officers approaching target location', 'alert') },
@@ -894,6 +1001,42 @@
     // Initial render + listen for changes
     refreshUI();
     onStateChange(refreshUI);
+
+    // ============================================
+    // PEER CONNECTION (Control = Host)
+    // ============================================
+    function hostRoom() {
+      var code = document.getElementById('peerRoomCode').value.trim();
+      if (!code) return;
+      document.getElementById('peerHostBtn').disabled = true;
+      document.getElementById('peerRoomCode').disabled = true;
+      initPeerHost(code, function(status, detail) {
+        var dot = document.getElementById('peerDot');
+        var text = document.getElementById('peerStatusText');
+        dot.className = 'peer-status-dot';
+        switch(status) {
+          case 'hosting':
+            dot.classList.add('s-hosting');
+            text.textContent = 'Hosting — waiting for display…';
+            break;
+          case 'connected':
+            dot.classList.add('s-connected');
+            text.textContent = 'Display connected ✓ (' + detail + ' client' + (detail > 1 ? 's' : '') + ')';
+            break;
+          case 'disconnected':
+            text.textContent = 'Disconnected';
+            document.getElementById('peerHostBtn').disabled = false;
+            document.getElementById('peerRoomCode').disabled = false;
+            break;
+          case 'error':
+            dot.classList.add('s-error');
+            text.textContent = detail || 'Error';
+            document.getElementById('peerHostBtn').disabled = false;
+            document.getElementById('peerRoomCode').disabled = false;
+            break;
+        }
+      });
+    }
   </script>
 </body>
 </html>

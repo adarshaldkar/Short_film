@@ -5,13 +5,23 @@
 
 const STATE_KEY = 'emergencyState';
 
+// Peer broadcast hook — set by peer-sync.js for cross-device sync
+let _peerBroadcastFn = null;
+function setPeerBroadcast(fn) { _peerBroadcastFn = fn; }
+
+// Apply state received from a remote peer (no peer re-broadcast)
+function applyRemoteState(state) {
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  window.dispatchEvent(new CustomEvent('stateChanged', { detail: state }));
+}
+
 const CALLER_DATA = {
   adarsh: {
     name: 'Nila',
     phone: '+91 98765 43210',
-    location: 'MG Road, Bengaluru',
-    // lat: 12.9716,
-    // lng: 77.5946,
+    location: 'White Town',
+    lat: 12.9716,
+    lng: 77.5946,
     status: 'none', // none | incoming | active | hold | merged
     callerIdRevealed: false,
     locationTracked: false,
@@ -20,9 +30,9 @@ const CALLER_DATA = {
   ashwin: {
     name: 'Chithra',
     phone: '+91 87654 32109',
-    location: 'Koramangala, Bengaluru',
-    // lat: 12.9352,
-    // lng: 77.6245,
+    location: 'Pavandhur',
+    lat: 12.9352,
+    lng: 77.6245,
     status: 'none',
     callerIdRevealed: false,
     locationTracked: false,
@@ -57,6 +67,8 @@ function setState(newState) {
   localStorage.setItem(STATE_KEY, JSON.stringify(newState));
   // Dispatch a custom event for same-tab listeners
   window.dispatchEvent(new CustomEvent('stateChanged', { detail: newState }));
+  // Broadcast to connected peers (cross-device)
+  if (_peerBroadcastFn) _peerBroadcastFn(newState);
 }
 
 function updateState(updater) {
