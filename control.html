@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>181 Control Panel - Operator Console</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ========== RESET & BASE ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background: #0a0e27;
+      color: #e0e6ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    /* ========== SCROLLBAR ========== */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,195,255,0.25); border-radius: 3px; }
+
+    /* ========== HEADER ========== */
+    .header {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(0,195,255,0.15);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #00c3ff, #00ffd5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 2px;
+    }
+
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.6);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #00ff88;
+      box-shadow: 0 0 8px #00ff88, 0 0 16px rgba(0,255,136,0.3);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    .status-dot.offline {
+      background: #ff4444;
+      box-shadow: 0 0 8px #ff4444;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ========== LAYOUT ========== */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ========== GLASS CARD ========== */
+    .card {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(0,195,255,0.1);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .card-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #00c3ff;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(0,195,255,0.1);
+    }
+
+    /* ========== QUICK ACTIONS GRID ========== */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .action-btn {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(0,195,255,0.12);
+      border-radius: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+      color: #e0e6ff;
+      font-family: 'Rajdhani', sans-serif;
+      text-align: left;
+    }
+
+    .action-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(0,195,255,0.15), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .action-btn:hover:not(:disabled)::before { opacity: 1; }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: rgba(0,195,255,0.35);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(0,195,255,0.12);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .action-btn .btn-icon {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .action-btn .btn-label {
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .action-btn .btn-desc {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      line-height: 1.3;
+    }
+
+    /* Action-specific accent colors */
+    .action-btn.incoming-adarsh { border-left: 3px solid #ff6b6b; }
+    .action-btn.incoming-ashwin { border-left: 3px solid #ffa94d; }
+    .action-btn.accept-call { border-left: 3px solid #51cf66; }
+    .action-btn.caller-id { border-left: 3px solid #845ef7; }
+    .action-btn.track-loc { border-left: 3px solid #339af0; }
+    .action-btn.switch-call { border-left: 3px solid #fcc419; }
+    .action-btn.merge-calls { border-left: 3px solid #20c997; }
+    .action-btn.dispatch { border-left: 3px solid #f06595; }
+
+    /* Flash effect */
+    .action-btn.flash {
+      animation: btn-flash 0.4s ease;
+    }
+
+    @keyframes btn-flash {
+      0% { background: rgba(0,195,255,0.25); }
+      100% { background: rgba(255,255,255,0.03); }
+    }
+
+    /* ========== DIALOGUE INPUT ========== */
+    .dialogue-input-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(255,255,255,0.4);
+      font-weight: 600;
+    }
+
+    .input-group select,
+    .input-group input[type="text"] {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(0,195,255,0.15);
+      border-radius: 6px;
+      padding: 8px 12px;
+      color: #e0e6ff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group select:focus,
+    .input-group input[type="text"]:focus {
+      border-color: rgba(0,195,255,0.4);
+    }
+
+    .input-group select option {
+      background: #0a0e27;
+      color: #e0e6ff;
+    }
+
+    .input-group.text-field { flex: 1; min-width: 200px; }
+
+    .send-btn {
+      background: linear-gradient(135deg, rgba(0,195,255,0.2), rgba(0,255,213,0.15));
+      border: 1px solid rgba(0,195,255,0.3);
+      border-radius: 6px;
+      padding: 8px 20px;
+      color: #00c3ff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .send-btn:hover {
+      background: linear-gradient(135deg, rgba(0,195,255,0.35), rgba(0,255,213,0.25));
+      box-shadow: 0 0 15px rgba(0,195,255,0.15);
+    }
+
+    /* ========== SCENARIO PRESETS ========== */
+    .scenario-section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .scenario-btn {
+      background: linear-gradient(135deg, rgba(0,195,255,0.08), rgba(0,255,213,0.05));
+      border: 1px solid rgba(0,195,255,0.2);
+      border-radius: 8px;
+      padding: 12px 24px;
+      color: #00ffd5;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.25s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scenario-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(0,195,255,0.18), rgba(0,255,213,0.12));
+      box-shadow: 0 0 25px rgba(0,255,213,0.1);
+      transform: translateY(-1px);
+    }
+
+    .scenario-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .stop-btn {
+      background: rgba(255,68,68,0.12);
+      border: 1px solid rgba(255,68,68,0.3);
+      border-radius: 8px;
+      padding: 12px 24px;
+      color: #ff6b6b;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.25s;
+      display: none;
+    }
+
+    .stop-btn:hover {
+      background: rgba(255,68,68,0.22);
+      box-shadow: 0 0 20px rgba(255,68,68,0.1);
+    }
+
+    .stop-btn.visible { display: inline-block; }
+
+    .scenario-progress {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255,255,255,0.5);
+      font-size: 13px;
+    }
+
+    .scenario-progress.visible { display: flex; }
+
+    .progress-bar-container {
+      width: 180px;
+      height: 4px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00c3ff, #00ffd5);
+      border-radius: 2px;
+      transition: width 0.5s ease;
+      width: 0%;
+    }
+
+    /* ========== STATE MONITOR ========== */
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+
+    .state-item {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .state-item .state-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(255,255,255,0.35);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .state-item .state-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #00c3ff;
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    .state-value.status-none { color: rgba(255,255,255,0.3); }
+    .state-value.status-incoming { color: #ffa94d; }
+    .state-value.status-active { color: #51cf66; }
+    .state-value.status-hold { color: #fcc419; }
+    .state-value.status-merged { color: #20c997; }
+    .state-value.status-dispatching { color: #ffa94d; }
+    .state-value.status-enroute { color: #339af0; }
+    .state-value.status-arrived { color: #51cf66; }
+
+    /* ========== RESET BUTTON ========== */
+    .reset-section {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0;
+    }
+
+    .reset-btn {
+      background: rgba(255,68,68,0.1);
+      border: 2px solid rgba(255,68,68,0.3);
+      border-radius: 10px;
+      padding: 14px 48px;
+      color: #ff6b6b;
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transition: all 0.3s;
+    }
+
+    .reset-btn:hover {
+      background: rgba(255,68,68,0.2);
+      border-color: rgba(255,68,68,0.5);
+      box-shadow: 0 0 30px rgba(255,68,68,0.15);
+      transform: translateY(-2px);
+    }
+
+    .reset-btn:active { transform: translateY(0); }
+
+    /* ========== UTILITIES ========== */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 700px) {
+      .two-col { grid-template-columns: 1fr; }
+      .actions-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .actions-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>181 CONTROL PANEL — OPERATOR CONSOLE</h1>
+    <div class="connection-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Connected</span>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- QUICK ACTIONS -->
+    <div class="card">
+      <div class="card-title">⚡ Quick Actions</div>
+      <div class="actions-grid">
+        <button class="action-btn incoming-adarsh" id="btnIncomingAdarsh" onclick="actionIncomingAdarsh()">
+          <span class="btn-icon">📞</span>
+          <span class="btn-label">Incoming Call — Nila</span>
+          <span class="btn-desc">Trigger incoming emergency call from Nila</span>
+        </button>
+        <button class="action-btn incoming-ashwin" id="btnIncomingAshwin" onclick="actionIncomingAshwin()">
+          <span class="btn-icon">📞</span>
+          <span class="btn-label">Incoming Call — Chithra</span>
+          <span class="btn-desc">Trigger second emergency call from Chithra</span>
+        </button>
+        <button class="action-btn accept-call" id="btnAccept" onclick="actionAcceptCall()">
+          <span class="btn-icon">✅</span>
+          <span class="btn-label">Accept Call</span>
+          <span class="btn-desc">Accept the first incoming call on the line</span>
+        </button>
+        <button class="action-btn caller-id" id="btnCallerId" onclick="actionShowCallerId()">
+          <span class="btn-icon">🔍</span>
+          <span class="btn-label">Show Caller ID</span>
+          <span class="btn-desc">Trace and reveal active caller's identity</span>
+        </button>
+        <button class="action-btn track-loc" id="btnTrack" onclick="actionTrackLocation()">
+          <span class="btn-icon">📍</span>
+          <span class="btn-label">Track Location</span>
+          <span class="btn-desc">GPS trace on active caller's location</span>
+        </button>
+        <button class="action-btn switch-call" id="btnSwitch" onclick="actionSwitchCall()">
+          <span class="btn-icon">🔄</span>
+          <span class="btn-label">Switch Call</span>
+          <span class="btn-desc">Hold current call and switch to other line</span>
+        </button>
+        <button class="action-btn merge-calls" id="btnMerge" onclick="actionMergeCalls()">
+          <span class="btn-icon">🔗</span>
+          <span class="btn-label">Merge Calls</span>
+          <span class="btn-desc">Conference mode — connect both callers</span>
+        </button>
+        <button class="action-btn dispatch" id="btnDispatch" onclick="actionDispatchPolice()">
+          <span class="btn-icon">🚔</span>
+          <span class="btn-label">Dispatch Police</span>
+          <span class="btn-desc">Send nearest patrol unit to tracked location</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- DIALOGUE INPUT & SCENARIO in two columns -->
+    <div class="two-col">
+
+      <!-- DIALOGUE INPUT -->
+      <div class="card">
+        <div class="card-title">💬 Dialogue Input</div>
+        <div class="dialogue-input-row">
+          <div class="input-group">
+            <label>Speaker</label>
+            <select id="dlgSpeaker">
+              <option value="Operator">Operator</option>
+              <option value="Nila">Nila</option>
+              <option value="Chithra">Chithra</option>
+              <option value="System">System</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Type</label>
+            <select id="dlgType">
+              <option value="normal">Normal</option>
+              <option value="system">System</option>
+              <option value="alert">Alert</option>
+              <option value="trace">Trace</option>
+              <option value="dispatch">Dispatch</option>
+            </select>
+          </div>
+          <div class="input-group text-field">
+            <label>Message</label>
+            <input type="text" id="dlgText" placeholder="Type dialogue message…" onkeydown="if(event.key==='Enter')sendDialogue()">
+          </div>
+          <button class="send-btn" onclick="sendDialogue()">Send</button>
+        </div>
+      </div>
+
+      <!-- SCENARIO PRESETS -->
+      <div class="card">
+        <div class="card-title">🎬 Scenario Presets</div>
+        <div class="scenario-section">
+          <button class="scenario-btn" id="btnRunScenario" onclick="runFullScenario()">▶️ Run Full Scenario</button>
+          <button class="stop-btn" id="btnStopScenario" onclick="stopScenario()">⏹ Stop Scenario</button>
+          <div class="scenario-progress" id="scenarioProgress">
+            <div class="progress-bar-container">
+              <div class="progress-bar-fill" id="progressFill"></div>
+            </div>
+            <span id="progressText">Step 0 / 25</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- STATE MONITOR -->
+    <div class="card">
+      <div class="card-title">📊 State Monitor</div>
+      <div class="state-grid">
+        <div class="state-item">
+          <div class="state-label">Nila Status</div>
+          <div class="state-value" id="stAdarsh">none</div>
+        </div>
+        <div class="state-item">
+          <div class="state-label">Chithra Status</div>
+          <div class="state-value" id="stAshwin">none</div>
+        </div>
+        <div class="state-item">
+          <div class="state-label">Dispatch Status</div>
+          <div class="state-value" id="stDispatch">none</div>
+        </div>
+        <div class="state-item">
+          <div class="state-label">Dialogues</div>
+          <div class="state-value" id="stDialogues">0</div>
+        </div>
+        <div class="state-item">
+          <div class="state-label">Merged</div>
+          <div class="state-value" id="stMerged">No</div>
+        </div>
+        <div class="state-item">
+          <div class="state-label">Map Visible</div>
+          <div class="state-value" id="stMap">No</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESET -->
+    <div class="reset-section">
+      <button class="reset-btn" onclick="doReset()">⟲ Reset All</button>
+    </div>
+
+  </div>
+
+  <!-- SHARED STATE -->
+  <script src="js/shared.js"></script>
+
+  <script>
+    // ============================================
+    // HELPERS
+    // ============================================
+    function flashBtn(btn) {
+      btn.classList.remove('flash');
+      void btn.offsetWidth; // reflow
+      btn.classList.add('flash');
+    }
+
+    function findActiveCaller() {
+      const s = getState();
+      if (s.calls.adarsh.status === 'active') return 'adarsh';
+      if (s.calls.ashwin.status === 'active') return 'ashwin';
+      return null;
+    }
+
+    function findIncomingCaller() {
+      const s = getState();
+      if (s.calls.adarsh.status === 'incoming') return 'adarsh';
+      if (s.calls.ashwin.status === 'incoming') return 'ashwin';
+      return null;
+    }
+
+    // ============================================
+    // QUICK ACTIONS
+    // ============================================
+
+    // 1. Incoming Call — Adarsh
+    function actionIncomingAdarsh() {
+      flashBtn(document.getElementById('btnIncomingAdarsh'));
+      updateState(s => {
+        s.calls.adarsh.status = 'incoming';
+        s.alertMessage = 'Incoming call from unknown number';
+      });
+      addDialogue('System', '⚠️ INCOMING EMERGENCY CALL DETECTED', 'system');
+    }
+
+    // 2. Incoming Call — Ashwin
+    function actionIncomingAshwin() {
+      flashBtn(document.getElementById('btnIncomingAshwin'));
+      updateState(s => {
+        s.calls.ashwin.status = 'incoming';
+        s.alertMessage = 'Another call detected nearby — possible related incident';
+      });
+      addDialogue('System', '⚠️ SECOND EMERGENCY CALL DETECTED — NEARBY LOCATION', 'system');
+    }
+
+    // 3. Accept Call
+    function actionAcceptCall() {
+      flashBtn(document.getElementById('btnAccept'));
+      const incoming = findIncomingCaller();
+      if (!incoming) return;
+      updateState(s => { s.calls[incoming].status = 'active'; });
+      addDialogue('System', '📞 Call connected — Line active', 'system');
+      addDialogue('Operator', 'This is 181 Women Safety Helpline. How can I help you?', 'normal');
+    }
+
+    // 4. Show Caller ID
+    function actionShowCallerId() {
+      flashBtn(document.getElementById('btnCallerId'));
+      const active = findActiveCaller();
+      if (!active) return;
+      updateState(s => { s.calls[active].callerIdRevealed = true; });
+      addDialogue('System', '🔍 Tracing caller ID... Signal locked.', 'system');
+      const s = getState();
+      const caller = s.calls[active];
+      setTimeout(() => {
+        addDialogue('System', '📱 Caller ID verified: ' + caller.name + ' — ' + caller.phone, 'trace');
+      }, 1000);
+    }
+
+    // 5. Track Location
+    function actionTrackLocation() {
+      flashBtn(document.getElementById('btnTrack'));
+      const active = findActiveCaller();
+      if (!active) return;
+      updateState(s => {
+        s.calls[active].locationTracked = true;
+        s.mapVisible = true;
+      });
+      addDialogue('System', '📍 Initiating GPS trace... Triangulating signal...', 'system');
+      const s = getState();
+      const caller = s.calls[active];
+      setTimeout(() => {
+        addDialogue('System', '📍 Location confirmed: ' + caller.location, 'trace');
+        updateState(st => {
+          st.alertMessage = 'Risk Level: ' + caller.riskLevel.toUpperCase() + ' — Location: ' + caller.location;
+        });
+      }, 1500);
+    }
+
+    // 6. Switch Call
+    function actionSwitchCall() {
+      flashBtn(document.getElementById('btnSwitch'));
+      const s = getState();
+      const a = s.calls.adarsh.status;
+      const b = s.calls.ashwin.status;
+
+      if (a === 'active' && (b === 'incoming' || b === 'hold')) {
+        updateState(st => {
+          st.calls.adarsh.status = 'hold';
+          st.calls.ashwin.status = 'active';
+        });
+        addDialogue('System', '🔄 Nila placed on hold — Switching to Chithra', 'system');
+      } else if (b === 'active' && a === 'hold') {
+        updateState(st => {
+          st.calls.ashwin.status = 'hold';
+          st.calls.adarsh.status = 'active';
+        });
+        addDialogue('System', '🔄 Chithra placed on hold — Switching to Nila', 'system');
+      }
+    }
+
+    // 7. Merge Calls
+    function actionMergeCalls() {
+      flashBtn(document.getElementById('btnMerge'));
+      updateState(s => {
+        s.calls.adarsh.status = 'merged';
+        s.calls.ashwin.status = 'merged';
+        s.mergedCalls = true;
+        s.alertMessage = 'Both callers are now connected';
+      });
+      addDialogue('System', '🔗 CALLS MERGED — Conference mode active', 'system');
+    }
+
+    // 8. Dispatch Police
+    function actionDispatchPolice() {
+      flashBtn(document.getElementById('btnDispatch'));
+      // Clear any previous dispatch timers
+      dispatchTimers.forEach(t => clearTimeout(t));
+      dispatchTimers = [];
+
+      updateState(s => { s.dispatchStatus = 'dispatching'; });
+      addDialogue('System', '🚔 Dispatching nearest patrol unit...', 'dispatch');
+
+      dispatchTimers.push(setTimeout(() => {
+        updateState(s => { s.dispatchStatus = 'enroute'; });
+        addDialogue('System', '🚔 Unit KA-01-P-2847 en route — ETA 8 minutes', 'dispatch');
+      }, 2000));
+
+      dispatchTimers.push(setTimeout(() => {
+        addDialogue('System', '🚔 Units approaching target location from MG Road corridor', 'dispatch');
+      }, 4000));
+
+      dispatchTimers.push(setTimeout(() => {
+        updateState(s => { s.dispatchStatus = 'arrived'; });
+        addDialogue('System', '✅ Police unit has arrived at location', 'dispatch');
+      }, 6000));
+    }
+
+    // ============================================
+    // DIALOGUE INPUT
+    // ============================================
+    function sendDialogue() {
+      const speaker = document.getElementById('dlgSpeaker').value;
+      const type = document.getElementById('dlgType').value;
+      const text = document.getElementById('dlgText').value.trim();
+      if (!text) return;
+      addDialogue(speaker, text, type);
+      document.getElementById('dlgText').value = '';
+    }
+
+    // ============================================
+    // SCENARIO
+    // ============================================
+    let scenarioTimers = [];
+    let dispatchTimers = [];
+    let scenarioRunning = false;
+
+    const SCENARIO_STEPS = [
+      { t: 0,    fn: () => actionIncomingAdarsh() },
+      { t: 3000, fn: () => actionAcceptCall() },
+      { t: 5000, fn: () => addDialogue('Operator', 'This is 181 Women Safety Helpline. How can I help you?', 'normal') },
+      { t: 8000, fn: () => addDialogue('Nila', 'Please help! My friend is being followed by someone on MG Road!', 'normal') },
+      { t: 11000, fn: () => addDialogue('Operator', 'Stay calm. Can you tell me exactly where on MG Road?', 'normal') },
+      { t: 14000, fn: () => actionShowCallerId() },
+      { t: 17000, fn: () => addDialogue('Nila', 'Near the Metro Station... she called me scared... please hurry!', 'normal') },
+      { t: 20000, fn: () => actionTrackLocation() },
+      { t: 24000, fn: () => addDialogue('Operator', 'We are tracking the location now. Stay on the line.', 'normal') },
+      { t: 28000, fn: () => actionIncomingAshwin() },
+      { t: 31000, fn: () => addDialogue('System', 'ALERT: Second call from nearby location detected', 'alert') },
+      { t: 34000, fn: () => actionSwitchCall() },
+      { t: 37000, fn: () => addDialogue('Operator', '181 Helpline. Are you safe?', 'normal') },
+      { t: 40000, fn: () => addDialogue('Chithra', 'I saw a girl being followed near Koramangala... the man looked aggressive!', 'normal') },
+      { t: 43000, fn: () => { actionTrackLocation(); actionShowCallerId(); } },
+      { t: 47000, fn: () => addDialogue('Operator', 'Can you describe the person following her?', 'normal') },
+      { t: 50000, fn: () => addDialogue('Chithra', 'Tall, wearing a dark jacket... he has been following her for 3 blocks', 'normal') },
+      { t: 53000, fn: () => actionMergeCalls() },
+      { t: 56000, fn: () => addDialogue('Operator', 'I am connecting both of you. Nila, Chithra — can you both confirm the location?', 'normal') },
+      { t: 60000, fn: () => addDialogue('Nila', 'Yes! She is near MG Road Metro!', 'normal') },
+      { t: 63000, fn: () => addDialogue('Chithra', 'I can see her from the Koramangala side!', 'normal') },
+      { t: 66000, fn: () => actionDispatchPolice() },
+      { t: 70000, fn: () => addDialogue('Operator', 'Police unit has been dispatched. Both of you stay safe and stay on the line.', 'normal') },
+      { t: 75000, fn: () => addDialogue('System', 'SITUATION UPDATE: Officers approaching target location', 'alert') },
+      { t: 80000, fn: () => addDialogue('System', '✅ SUSPECT APPREHENDED — VICTIM SAFE', 'alert') }
+    ];
+
+    function runFullScenario() {
+      if (scenarioRunning) return;
+      scenarioRunning = true;
+      doReset();
+
+      // Small delay after reset for state to settle
+      setTimeout(() => {
+        const total = SCENARIO_STEPS.length;
+        const maxTime = SCENARIO_STEPS[total - 1].t;
+
+        document.getElementById('btnRunScenario').disabled = true;
+        document.getElementById('btnStopScenario').classList.add('visible');
+        document.getElementById('scenarioProgress').classList.add('visible');
+
+        SCENARIO_STEPS.forEach((step, i) => {
+          const tid = setTimeout(() => {
+            step.fn();
+            const pct = Math.round(((i + 1) / total) * 100);
+            document.getElementById('progressFill').style.width = pct + '%';
+            document.getElementById('progressText').textContent = 'Step ' + (i + 1) + ' / ' + total;
+
+            // Last step
+            if (i === total - 1) {
+              setTimeout(() => finishScenario(), 2000);
+            }
+          }, step.t);
+          scenarioTimers.push(tid);
+        });
+      }, 200);
+    }
+
+    function stopScenario() {
+      scenarioTimers.forEach(t => clearTimeout(t));
+      scenarioTimers = [];
+      finishScenario();
+    }
+
+    function finishScenario() {
+      scenarioRunning = false;
+      document.getElementById('btnRunScenario').disabled = false;
+      document.getElementById('btnStopScenario').classList.remove('visible');
+      document.getElementById('scenarioProgress').classList.remove('visible');
+      document.getElementById('progressFill').style.width = '0%';
+    }
+
+    // ============================================
+    // RESET
+    // ============================================
+    function doReset() {
+      stopScenario();
+      // Clear any pending dispatch timers
+      dispatchTimers.forEach(t => clearTimeout(t));
+      dispatchTimers = [];
+      resetState();
+    }
+
+    // ============================================
+    // STATE MONITOR & BUTTON STATES
+    // ============================================
+    function refreshUI(state) {
+      if (!state) state = getState();
+
+      // State monitor values
+      setMonitor('stAdarsh', state.calls.adarsh.status);
+      setMonitor('stAshwin', state.calls.ashwin.status);
+      setMonitor('stDispatch', state.dispatchStatus);
+      document.getElementById('stDialogues').textContent = state.dialogues.length;
+      document.getElementById('stMerged').textContent = state.mergedCalls ? 'Yes' : 'No';
+      document.getElementById('stMerged').className = 'state-value' + (state.mergedCalls ? ' status-merged' : ' status-none');
+      document.getElementById('stMap').textContent = state.mapVisible ? 'Yes' : 'No';
+      document.getElementById('stMap').className = 'state-value' + (state.mapVisible ? ' status-active' : ' status-none');
+
+      // Button enable/disable logic
+      const a = state.calls.adarsh.status;
+      const b = state.calls.ashwin.status;
+      const hasIncoming = (a === 'incoming' || b === 'incoming');
+      const hasActive = (a === 'active' || b === 'active');
+      const hasHoldOrIncoming = (a === 'hold' || a === 'incoming' || b === 'hold' || b === 'incoming');
+      const canSwitch = (a === 'active' && (b === 'incoming' || b === 'hold')) ||
+                         (b === 'active' && a === 'hold');
+      const canMerge = (a === 'active' && b === 'hold') || (b === 'active' && a === 'hold') ||
+                        (a === 'active' && b === 'incoming') || (b === 'active' && a === 'incoming');
+
+      document.getElementById('btnIncomingAdarsh').disabled = (a !== 'none');
+      document.getElementById('btnIncomingAshwin').disabled = (b !== 'none');
+      document.getElementById('btnAccept').disabled = !hasIncoming;
+      document.getElementById('btnCallerId').disabled = !hasActive;
+      document.getElementById('btnTrack').disabled = !hasActive;
+      document.getElementById('btnSwitch').disabled = !canSwitch;
+      document.getElementById('btnMerge').disabled = !canMerge;
+      document.getElementById('btnDispatch').disabled = (!hasActive && !state.mergedCalls) || state.dispatchStatus !== 'none';
+
+      // Connection indicator
+      document.getElementById('statusDot').className = 'status-dot' + (state.systemOnline ? '' : ' offline');
+      document.getElementById('statusText').textContent = state.systemOnline ? 'Connected' : 'Offline';
+    }
+
+    function setMonitor(id, value) {
+      const el = document.getElementById(id);
+      el.textContent = value;
+      el.className = 'state-value status-' + value;
+    }
+
+    // Initial render + listen for changes
+    refreshUI();
+    onStateChange(refreshUI);
+  </script>
+</body>
+</html>

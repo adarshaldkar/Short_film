@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>181 Emergency Response Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================
+   RESET & BASE
+   ============================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-primary: #0a0e27;
+  --bg-secondary: #0d1333;
+  --bg-card: rgba(13, 19, 51, 0.7);
+  --border-card: rgba(0, 212, 255, 0.15);
+  --accent-cyan: #00d4ff;
+  --accent-blue: #0088ff;
+  --accent-purple: #a855f7;
+  --accent-green: #00ff88;
+  --accent-red: #ff3366;
+  --accent-amber: #ffaa00;
+  --accent-white: #e0e8ff;
+  --glow-cyan: 0 0 20px rgba(0, 212, 255, 0.3);
+  --glow-blue: 0 0 20px rgba(0, 136, 255, 0.3);
+  --glow-red: 0 0 20px rgba(255, 51, 102, 0.4);
+  --glow-green: 0 0 20px rgba(0, 255, 136, 0.3);
+  --glow-amber: 0 0 20px rgba(255, 170, 0, 0.3);
+  --glow-purple: 0 0 20px rgba(168, 85, 247, 0.3);
+  --font-header: 'Orbitron', sans-serif;
+  --font-body: 'Rajdhani', sans-serif;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg-primary);
+  color: var(--accent-white);
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+/* ============================================
+   SCANLINE + CRT OVERLAY
+   ============================================ */
+#scanline-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+}
+
+#flicker-overlay {
+  position: fixed; inset: 0; z-index: 9998;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(0, 212, 255, 0.02);
+  animation: flicker 8s infinite;
+}
+
+@keyframes flicker {
+  0%, 97%, 100% { opacity: 0; }
+  97.5% { opacity: 1; }
+  98% { opacity: 0; }
+  98.2% { opacity: 0.5; }
+  98.4% { opacity: 0; }
+}
+
+/* ============================================
+   FLOATING PARTICLES
+   ============================================ */
+#particles-canvas {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+}
+
+/* ============================================
+   MAIN GRID LAYOUT
+   ============================================ */
+#dashboard {
+  position: relative; z-index: 1;
+  width: 100vw; height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  grid-template-rows: 60px 1fr 1fr;
+  gap: 10px;
+  padding: 10px;
+  grid-template-areas:
+    "header header header"
+    "calls dialogue callerinfo"
+    "map dialogue dispatch";
+}
+
+/* ============================================
+   GLASSMORPHISM PANEL BASE
+   ============================================ */
+.panel {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.4s ease;
+}
+
+/* Corner bracket decorations */
+.panel::before, .panel::after {
+  content: '';
+  position: absolute;
+  width: 20px; height: 20px;
+  border-color: var(--accent-cyan);
+  border-style: solid;
+  opacity: 0.4;
+  z-index: 2;
+}
+.panel::before {
+  top: 6px; left: 6px;
+  border-width: 2px 0 0 2px;
+}
+.panel::after {
+  bottom: 6px; right: 6px;
+  border-width: 0 2px 2px 0;
+}
+
+.panel-title {
+  font-family: var(--font-header);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-title .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
+  animation: dotPulse 2s infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ============================================
+   HEADER BAR
+   ============================================ */
+#header {
+  grid-area: header;
+  background: linear-gradient(135deg, rgba(13,19,51,0.95), rgba(0,136,255,0.08));
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+}
+
+#header::before, #header::after { display: none; }
+
+#header-title {
+  font-family: var(--font-header);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue), var(--accent-cyan));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 3s ease infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+#header-left {
+  display: flex; align-items: center; gap: 16px;
+}
+
+#header-left .shield-icon {
+  width: 36px; height: 36px;
+  border: 2px solid var(--accent-cyan);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  box-shadow: var(--glow-cyan);
+}
+
+#header-center {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+
+#live-clock {
+  font-family: var(--font-header);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--accent-white);
+  letter-spacing: 3px;
+}
+
+#live-date {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: rgba(224, 232, 255, 0.5);
+  letter-spacing: 2px;
+}
+
+#header-right {
+  display: flex; align-items: center; gap: 12px;
+}
+
+#system-status {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-header);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+#system-status .status-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 12px var(--accent-green);
+  animation: dotPulse 1.5s infinite;
+}
+
+#system-status.offline .status-dot {
+  background: var(--accent-red);
+  box-shadow: 0 0 12px var(--accent-red);
+}
+
+/* ============================================
+   CALL STATUS PANEL
+   ============================================ */
+#call-panel {
+  grid-area: calls;
+}
+
+.call-cards-container {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(100% - 45px);
+  overflow-y: auto;
+}
+
+.call-card {
+  background: rgba(0, 20, 60, 0.6);
+  border: 1px solid rgba(0, 212, 255, 0.1);
+  border-radius: 10px;
+  padding: 14px;
+  transition: all 0.5s ease;
+  opacity: 0;
+  transform: translateY(10px);
+  display: none;
+}
+
+.call-card.visible {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.call-card.status-incoming {
+  border-color: var(--accent-red);
+  box-shadow: var(--glow-red);
+  animation: incomingPulse 1s infinite;
+}
+
+.call-card.status-active {
+  border-color: var(--accent-green);
+  box-shadow: var(--glow-green);
+}
+
+.call-card.status-hold {
+  border-color: var(--accent-amber);
+  box-shadow: var(--glow-amber);
+  opacity: 0.65;
+}
+
+.call-card.status-merged {
+  border-color: var(--accent-purple);
+  box-shadow: var(--glow-purple);
+}
+
+@keyframes incomingPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 51, 102, 0.3); }
+  50% { box-shadow: 0 0 30px rgba(255, 51, 102, 0.6); }
+}
+
+.call-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.call-card-name {
+  font-family: var(--font-header);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.call-card-badge {
+  font-family: var(--font-header);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.badge-incoming {
+  background: rgba(255, 51, 102, 0.2);
+  color: var(--accent-red);
+  border: 1px solid var(--accent-red);
+  animation: incomingPulse 1s infinite;
+}
+
+.badge-active {
+  background: rgba(0, 255, 136, 0.15);
+  color: var(--accent-green);
+  border: 1px solid var(--accent-green);
+}
+
+.badge-hold {
+  background: rgba(255, 170, 0, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid var(--accent-amber);
+}
+
+.badge-merged {
+  background: rgba(168, 85, 247, 0.15);
+  color: var(--accent-purple);
+  border: 1px solid var(--accent-purple);
+}
+
+.call-card-info {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 14px;
+  color: rgba(224, 232, 255, 0.6);
+}
+
+.call-duration {
+  font-family: var(--font-header);
+  font-size: 14px;
+  color: var(--accent-cyan);
+  letter-spacing: 1px;
+}
+
+.conference-badge {
+  display: none;
+  margin-top: 10px;
+  text-align: center;
+  font-family: var(--font-header);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--accent-purple);
+  padding: 6px;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.1);
+}
+
+.conference-badge.visible { display: block; }
+
+/* ============================================
+   DIALOGUE PANEL
+   ============================================ */
+#dialogue-panel {
+  grid-area: dialogue;
+  display: flex;
+  flex-direction: column;
+}
+
+#dialogue-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-behavior: smooth;
+}
+
+#dialogue-container::-webkit-scrollbar { width: 4px; }
+#dialogue-container::-webkit-scrollbar-track { background: transparent; }
+#dialogue-container::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.3); border-radius: 4px; }
+
+.dialogue-msg {
+  max-width: 85%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translateY(15px);
+  animation: msgAppear 0.4s ease forwards;
+  position: relative;
+}
+
+@keyframes msgAppear {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dialogue-speaker {
+  font-family: var(--font-header);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  opacity: 0.7;
+}
+
+.dialogue-text {
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Operator messages */
+.dialogue-msg.type-operator {
+  align-self: flex-end;
+  background: linear-gradient(135deg, rgba(0,136,255,0.25), rgba(0,212,255,0.1));
+  border: 1px solid rgba(0, 136, 255, 0.3);
+  border-bottom-right-radius: 4px;
+}
+
+.dialogue-msg.type-operator .dialogue-speaker { color: var(--accent-cyan); }
+
+/* Caller messages */
+.dialogue-msg.type-caller {
+  align-self: flex-start;
+  background: rgba(224, 232, 255, 0.08);
+  border: 1px solid rgba(224, 232, 255, 0.15);
+  border-bottom-left-radius: 4px;
+}
+
+.dialogue-msg.type-caller .dialogue-speaker { color: rgba(224, 232, 255, 0.7); }
+
+/* System messages */
+.dialogue-msg.type-system {
+  align-self: center;
+  background: rgba(255, 170, 0, 0.1);
+  border: 1px solid rgba(255, 170, 0, 0.2);
+  font-style: italic;
+  text-align: center;
+  color: var(--accent-amber);
+  font-size: 13px;
+}
+
+/* Alert messages */
+.dialogue-msg.type-alert {
+  align-self: center;
+  background: rgba(255, 51, 102, 0.12);
+  border: 1px solid rgba(255, 51, 102, 0.3);
+  text-align: center;
+  color: var(--accent-red);
+  font-weight: 600;
+}
+
+/* Trace messages */
+.dialogue-msg.type-trace {
+  align-self: center;
+  background: rgba(0, 212, 255, 0.08);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  text-align: center;
+  color: var(--accent-cyan);
+  font-family: var(--font-header);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+/* Dispatch messages */
+.dialogue-msg.type-dispatch {
+  align-self: center;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  text-align: center;
+  color: var(--accent-purple);
+}
+
+/* Typing cursor */
+.typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent-cyan);
+  animation: cursorBlink 0.6s steps(1) infinite;
+  vertical-align: text-bottom;
+  margin-left: 1px;
+}
+
+@keyframes cursorBlink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* ============================================
+   CALLER INFO PANEL
+   ============================================ */
+#callerinfo-panel {
+  grid-area: callerinfo;
+  overflow-y: auto;
+}
+
+.callerinfo-cards {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.callerinfo-card {
+  background: rgba(0, 20, 60, 0.5);
+  border: 1px solid rgba(0, 212, 255, 0.1);
+  border-radius: 10px;
+  padding: 16px;
+  transition: all 0.5s ease;
+  opacity: 0;
+  transform: scale(0.95);
+  display: none;
+}
+
+.callerinfo-card.visible {
+  display: block;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.callerinfo-name {
+  font-family: var(--font-header);
+  font-size: 15px;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.risk-badge {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 700;
+}
+
+.risk-high {
+  background: rgba(255, 51, 102, 0.2);
+  color: var(--accent-red);
+  border: 1px solid var(--accent-red);
+  animation: riskPulse 2s infinite;
+}
+
+.risk-medium {
+  background: rgba(255, 170, 0, 0.2);
+  color: var(--accent-amber);
+  border: 1px solid var(--accent-amber);
+}
+
+@keyframes riskPulse {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 12px rgba(255, 51, 102, 0.4); }
+}
+
+.callerinfo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: rgba(224, 232, 255, 0.7);
+}
+
+.callerinfo-row .label {
+  font-family: var(--font-header);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: rgba(0, 212, 255, 0.6);
+  width: 70px;
+  flex-shrink: 0;
+}
+
+.callerinfo-row .value {
+  font-weight: 600;
+  color: var(--accent-white);
+}
+
+.value-hidden {
+  color: rgba(224, 232, 255, 0.25) !important;
+  letter-spacing: 3px;
+}
+
+.tracing-anim {
+  font-family: var(--font-header);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--accent-cyan);
+  animation: tracingBlink 0.4s steps(1) infinite;
+}
+
+@keyframes tracingBlink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0.3; }
+}
+
+/* ============================================
+   MAP SECTION
+   ============================================ */
+#map-panel {
+  grid-area: map;
+  overflow: hidden;
+}
+
+#map-container {
+  width: 100%;
+  height: calc(100% - 45px);
+  position: relative;
+  background: radial-gradient(ellipse at center, rgba(0, 40, 60, 0.4), rgba(10, 14, 39, 0.9));
+  overflow: hidden;
+}
+
+/* Grid lines */
+#map-container::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 212, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Radar sweep */
+.radar-sweep {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 300px; height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(0, 212, 255, 0.08) 30deg,
+    transparent 60deg
+  );
+  animation: radarSweep 4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes radarSweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Compass rose */
+.compass-rose {
+  position: absolute;
+  top: 12px; right: 12px;
+  width: 50px; height: 50px;
+  opacity: 0.5;
+}
+
+.compass-rose::before {
+  content: 'N';
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-header);
+  font-size: 10px;
+  color: var(--accent-cyan);
+}
+
+.compass-rose::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 30px; height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  border-radius: 50%;
+}
+
+.compass-inner {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 1px; height: 20px;
+  margin: -15px 0 0 0;
+  background: var(--accent-cyan);
+  opacity: 0.4;
+  transform-origin: bottom center;
+}
+
+.compass-s::after {
+  content: 'S';
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-header);
+  font-size: 8px;
+  color: rgba(0, 212, 255, 0.4);
+}
+
+/* Grid coords */
+.map-coord {
+  position: absolute;
+  font-family: var(--font-header);
+  font-size: 8px;
+  color: rgba(0, 212, 255, 0.25);
+  letter-spacing: 1px;
+}
+
+/* Caller markers */
+.map-marker {
+  position: absolute;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.8s ease;
+  opacity: 0;
+  z-index: 3;
+}
+
+.map-marker.visible {
+  opacity: 1;
+}
+
+.map-marker-dot {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: var(--accent-red);
+  box-shadow: 0 0 10px var(--accent-red), 0 0 30px rgba(255, 51, 102, 0.3);
+  animation: markerPulse 1.5s ease infinite;
+}
+
+.map-marker.marker-ashwin .map-marker-dot {
+  background: var(--accent-amber);
+  box-shadow: 0 0 10px var(--accent-amber), 0 0 30px rgba(255, 170, 0, 0.3);
+}
+
+@keyframes markerPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+}
+
+.map-marker-ring {
+  position: absolute;
+  inset: -10px;
+  border: 1px solid var(--accent-red);
+  border-radius: 50%;
+  animation: ringExpand 2s ease infinite;
+  opacity: 0.5;
+}
+
+.map-marker.marker-ashwin .map-marker-ring {
+  border-color: var(--accent-amber);
+}
+
+@keyframes ringExpand {
+  0% { transform: scale(0.5); opacity: 0.8; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+
+.map-marker-label {
+  position: absolute;
+  top: -22px; left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-header);
+  font-size: 9px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: var(--accent-white);
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Distance line */
+#map-distance-line {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+#map-distance-line.visible { opacity: 1; }
+
+#map-distance-label {
+  position: absolute;
+  z-index: 4;
+  font-family: var(--font-header);
+  font-size: 10px;
+  color: var(--accent-cyan);
+  letter-spacing: 1px;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+  background: rgba(10, 14, 39, 0.8);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 212, 255, 0.2);
+}
+
+#map-distance-label.visible { opacity: 1; }
+
+/* ============================================
+   DISPATCH STATUS
+   ============================================ */
+#dispatch-panel {
+  grid-area: dispatch;
+}
+
+#dispatch-content {
+  padding: 16px;
+  height: calc(100% - 45px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.dispatch-hidden { display: none; }
+
+.dispatch-icon {
+  font-size: 48px;
+  margin-bottom: 8px;
+}
+
+.dispatch-label {
+  font-family: var(--font-header);
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+
+.dispatch-sub {
+  font-size: 13px;
+  color: rgba(224, 232, 255, 0.5);
+}
+
+/* Dispatching spinner */
+.dispatch-spinner {
+  width: 60px; height: 60px;
+  border: 3px solid rgba(0, 212, 255, 0.1);
+  border-top-color: var(--accent-cyan);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* En route progress bar */
+.dispatch-progress {
+  width: 80%;
+  height: 6px;
+  background: rgba(0, 212, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.dispatch-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+  border-radius: 3px;
+  animation: progressMove 3s ease infinite;
+  width: 60%;
+}
+
+@keyframes progressMove {
+  0% { width: 30%; }
+  50% { width: 75%; }
+  100% { width: 90%; }
+}
+
+/* Arrived */
+.dispatch-checkmark {
+  width: 60px; height: 60px;
+  border: 3px solid var(--accent-green);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px;
+  box-shadow: var(--glow-green);
+  animation: checkAppear 0.6s ease;
+}
+
+@keyframes checkAppear {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ============================================
+   ALERT BANNER
+   ============================================ */
+#alert-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 14px 24px;
+  text-align: center;
+  font-family: var(--font-header);
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: white;
+  background: linear-gradient(135deg, rgba(255,51,102,0.9), rgba(200,30,80,0.9));
+  box-shadow: 0 4px 30px rgba(255, 51, 102, 0.5);
+  transform: translateY(-100%);
+  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  animation: none;
+}
+
+#alert-banner.visible {
+  transform: translateY(0);
+  animation: alertPulse 1.5s ease infinite;
+}
+
+@keyframes alertPulse {
+  0%, 100% { background: linear-gradient(135deg, rgba(255,51,102,0.9), rgba(200,30,80,0.9)); }
+  50% { background: linear-gradient(135deg, rgba(255,80,120,0.95), rgba(220,50,100,0.95)); }
+}
+
+/* ============================================
+   INCOMING CALL OVERLAY
+   ============================================ */
+#incoming-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(10, 14, 39, 0.85);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+#incoming-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.incoming-content {
+  text-align: center;
+  position: relative;
+}
+
+/* Concentric rings */
+.incoming-rings {
+  position: relative;
+  width: 200px; height: 200px;
+  margin: 0 auto 30px;
+}
+
+.incoming-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent-red);
+  border-radius: 50%;
+  animation: incomingRing 2s ease infinite;
+}
+
+.incoming-ring:nth-child(2) { animation-delay: 0.4s; }
+.incoming-ring:nth-child(3) { animation-delay: 0.8s; }
+.incoming-ring:nth-child(4) { animation-delay: 1.2s; }
+
+@keyframes incomingRing {
+  0% { transform: scale(0.5); opacity: 1; border-color: var(--accent-red); }
+  100% { transform: scale(2); opacity: 0; border-color: var(--accent-amber); }
+}
+
+.incoming-phone-icon {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80px; height: 80px;
+  background: linear-gradient(135deg, var(--accent-red), var(--accent-amber));
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px;
+  box-shadow: 0 0 40px rgba(255, 51, 102, 0.5);
+  animation: phoneShake 0.3s ease infinite;
+}
+
+@keyframes phoneShake {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+  25% { transform: translate(-50%, -50%) rotate(-8deg); }
+  75% { transform: translate(-50%, -50%) rotate(8deg); }
+}
+
+/* Sound wave bars */
+.incoming-soundwave {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.soundwave-bar {
+  width: 4px;
+  background: var(--accent-red);
+  border-radius: 2px;
+  animation: soundwave 0.8s ease infinite;
+}
+
+.soundwave-bar:nth-child(1) { height: 20px; animation-delay: 0.0s; }
+.soundwave-bar:nth-child(2) { height: 35px; animation-delay: 0.1s; }
+.soundwave-bar:nth-child(3) { height: 50px; animation-delay: 0.2s; }
+.soundwave-bar:nth-child(4) { height: 40px; animation-delay: 0.3s; }
+.soundwave-bar:nth-child(5) { height: 55px; animation-delay: 0.15s; }
+.soundwave-bar:nth-child(6) { height: 30px; animation-delay: 0.25s; }
+.soundwave-bar:nth-child(7) { height: 45px; animation-delay: 0.35s; }
+.soundwave-bar:nth-child(8) { height: 25px; animation-delay: 0.05s; }
+.soundwave-bar:nth-child(9) { height: 40px; animation-delay: 0.2s; }
+
+@keyframes soundwave {
+  0%, 100% { transform: scaleY(0.3); opacity: 0.4; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.incoming-caller-name {
+  font-family: var(--font-header);
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: var(--accent-white);
+  margin-bottom: 8px;
+}
+
+.incoming-label {
+  font-family: var(--font-header);
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: var(--accent-red);
+  animation: incomingLabelPulse 1s ease infinite;
+}
+
+@keyframes incomingLabelPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ============================================
+   DATA STREAM EFFECT
+   ============================================ */
+.data-stream {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  font-family: var(--font-header);
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: rgba(0, 212, 255, 0.12);
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: calc(100% - 16px);
+  z-index: 1;
+}
+
+/* ============================================
+   WAITING STATE (IDLE)
+   ============================================ */
+.idle-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 10px;
+  color: rgba(224, 232, 255, 0.2);
+  font-family: var(--font-header);
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+/* ============================================
+   SCROLLBAR GLOBAL
+   ============================================ */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.2); border-radius: 4px; }
+
+/* ============================================
+   SVG DASHED LINE
+   ============================================ */
+.dashed-line {
+  stroke: var(--accent-cyan);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  fill: none;
+  opacity: 0.5;
+  animation: dashMove 1s linear infinite;
+}
+
+@keyframes dashMove {
+  to { stroke-dashoffset: -20; }
+}
+</style>
+</head>
+<body>
+
+<!-- Overlays -->
+<div id="scanline-overlay"></div>
+<div id="flicker-overlay"></div>
+<canvas id="particles-canvas"></canvas>
+
+<!-- Alert Banner -->
+<div id="alert-banner"></div>
+
+<!-- Incoming Call Overlay -->
+<div id="incoming-overlay">
+  <div class="incoming-content">
+    <div class="incoming-rings">
+      <div class="incoming-ring"></div>
+      <div class="incoming-ring"></div>
+      <div class="incoming-ring"></div>
+      <div class="incoming-ring"></div>
+      <div class="incoming-phone-icon">📞</div>
+    </div>
+    <div class="incoming-soundwave">
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+      <div class="soundwave-bar"></div>
+    </div>
+    <div class="incoming-caller-name" id="incoming-caller-name">UNKNOWN CALLER</div>
+    <div class="incoming-label">⚡ INCOMING CALL ⚡</div>
+  </div>
+</div>
+
+<!-- Main Dashboard -->
+<div id="dashboard">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div id="header-left">
+      <div class="shield-icon">🛡️</div>
+      <div id="header-title">181 EMERGENCY RESPONSE CENTER</div>
+    </div>
+    <div id="header-center">
+      <div id="live-clock">00:00:00</div>
+      <div id="live-date">--</div>
+    </div>
+    <div id="header-right">
+      <div id="system-status">
+        <span class="status-dot"></span>
+        <span id="system-status-text">SYSTEM ONLINE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALL STATUS PANEL -->
+  <div class="panel" id="call-panel">
+    <div class="panel-title"><span class="dot"></span>CALL STATUS</div>
+    <div class="call-cards-container">
+      <div class="call-card" id="call-card-adarsh">
+        <div class="call-card-header">
+          <span class="call-card-name" id="call-name-adarsh">CALLER 1</span>
+          <span class="call-card-badge" id="call-badge-adarsh">--</span>
+        </div>
+        <div class="call-card-info">
+          <span class="call-card-status-text" id="call-status-text-adarsh">--</span>
+          <span class="call-duration" id="call-duration-adarsh">00:00</span>
+        </div>
+      </div>
+      <div class="call-card" id="call-card-ashwin">
+        <div class="call-card-header">
+          <span class="call-card-name" id="call-name-ashwin">CALLER 2</span>
+          <span class="call-card-badge" id="call-badge-ashwin">--</span>
+        </div>
+        <div class="call-card-info">
+          <span class="call-card-status-text" id="call-status-text-ashwin">--</span>
+          <span class="call-duration" id="call-duration-ashwin">00:00</span>
+        </div>
+      </div>
+      <div class="conference-badge" id="conference-badge">📡 CONFERENCE CALL ACTIVE</div>
+    </div>
+    <div class="data-stream" id="data-stream-calls"></div>
+  </div>
+
+  <!-- DIALOGUE PANEL -->
+  <div class="panel" id="dialogue-panel">
+    <div class="panel-title"><span class="dot"></span>COMMUNICATIONS LOG</div>
+    <div id="dialogue-container">
+      <div class="idle-message" id="dialogue-idle">
+        <span>AWAITING COMMUNICATIONS</span>
+        <span style="font-size:8px;opacity:0.5">CHANNEL OPEN</span>
+      </div>
+    </div>
+    <div class="data-stream" id="data-stream-dialogue"></div>
+  </div>
+
+  <!-- CALLER INFO PANEL -->
+  <div class="panel" id="callerinfo-panel">
+    <div class="panel-title"><span class="dot"></span>CALLER INTELLIGENCE</div>
+    <div class="callerinfo-cards">
+      <div class="callerinfo-card" id="info-card-adarsh">
+        <div class="callerinfo-name">
+          <span id="info-name-adarsh">CALLER 1</span>
+          <span class="risk-badge" id="info-risk-adarsh">--</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">PHONE</span>
+          <span class="value" id="info-phone-adarsh">••••••••••••</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">LOCATION</span>
+          <span class="value" id="info-location-adarsh">••••••••••</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">COORDS</span>
+          <span class="value" id="info-coords-adarsh">--</span>
+        </div>
+      </div>
+      <div class="callerinfo-card" id="info-card-ashwin">
+        <div class="callerinfo-name">
+          <span id="info-name-ashwin">CALLER 2</span>
+          <span class="risk-badge" id="info-risk-ashwin">--</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">PHONE</span>
+          <span class="value" id="info-phone-ashwin">••••••••••••</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">LOCATION</span>
+          <span class="value" id="info-location-ashwin">••••••••••</span>
+        </div>
+        <div class="callerinfo-row">
+          <span class="label">COORDS</span>
+          <span class="value" id="info-coords-ashwin">--</span>
+        </div>
+      </div>
+    </div>
+    <div class="data-stream" id="data-stream-info"></div>
+  </div>
+
+  <!-- MAP SECTION -->
+  <div class="panel" id="map-panel">
+    <div class="panel-title"><span class="dot"></span>GEOSPATIAL TRACKING</div>
+    <div id="map-container">
+      <div class="radar-sweep"></div>
+
+      <!-- Compass -->
+      <div class="compass-rose">
+        <div class="compass-inner"></div>
+      </div>
+
+      <!-- Grid coordinates -->
+      <span class="map-coord" style="top:10px;left:10px;">12.98°N</span>
+      <span class="map-coord" style="bottom:10px;left:10px;">12.92°N</span>
+      <span class="map-coord" style="bottom:10px;left:50%;transform:translateX(-50%);">77.58°E</span>
+      <span class="map-coord" style="top:10px;right:10px;">77.66°E</span>
+
+      <!-- Caller markers -->
+      <div class="map-marker marker-adarsh" id="map-marker-adarsh">
+        <div class="map-marker-dot"></div>
+        <div class="map-marker-ring"></div>
+        <div class="map-marker-label">NILA (White Town)</div>
+      </div>
+      <div class="map-marker marker-ashwin" id="map-marker-ashwin">
+        <div class="map-marker-dot"></div>
+        <div class="map-marker-ring"></div>
+        <div class="map-marker-label">CHITHRA (Pavandhur)</div>
+      </div>
+
+      <!-- Distance line SVG -->
+      <svg id="map-distance-line" width="100%" height="100%" style="position:absolute;inset:0;">
+        <line class="dashed-line" id="map-line" x1="0" y1="0" x2="0" y2="0"/>
+      </svg>
+      <div id="map-distance-label">≈ 5.2 KM</div>
+
+      <div class="data-stream" id="data-stream-map" style="bottom:4px;left:4px;"></div>
+    </div>
+  </div>
+
+  <!-- DISPATCH STATUS -->
+  <div class="panel" id="dispatch-panel">
+    <div class="panel-title"><span class="dot"></span>DISPATCH STATUS</div>
+    <div id="dispatch-content">
+      <div class="idle-message" id="dispatch-idle">
+        <span>NO ACTIVE DISPATCH</span>
+        <span style="font-size:8px;opacity:0.5">UNITS ON STANDBY</span>
+      </div>
+
+      <div class="dispatch-hidden" id="dispatch-dispatching">
+        <div class="dispatch-spinner"></div>
+        <div class="dispatch-icon">🚔</div>
+        <div class="dispatch-label" style="color:var(--accent-cyan);">DISPATCHING UNITS...</div>
+        <div class="dispatch-sub">Alerting nearest patrol units</div>
+      </div>
+
+      <div class="dispatch-hidden" id="dispatch-enroute">
+        <div class="dispatch-icon">🚨</div>
+        <div class="dispatch-label" style="color:var(--accent-amber);">UNITS EN ROUTE</div>
+        <div class="dispatch-progress">
+          <div class="dispatch-progress-bar"></div>
+        </div>
+        <div class="dispatch-sub">ETA: ~8 minutes</div>
+      </div>
+
+      <div class="dispatch-hidden" id="dispatch-arrived">
+        <div class="dispatch-checkmark">✓</div>
+        <div class="dispatch-label" style="color:var(--accent-green);">UNITS ON SCENE</div>
+        <div class="dispatch-sub">Officers have arrived at location</div>
+      </div>
+    </div>
+    <div class="data-stream" id="data-stream-dispatch"></div>
+  </div>
+
+</div>
+
+<!-- External shared state -->
+<script src="js/shared.js"></script>
+
+<script>
+// ============================================
+// EMERGENCY RESPONSE DISPLAY — Main Controller
+// ============================================
+
+(function() {
+  'use strict';
+
+  // ---- STATE TRACKING ----
+  let prevState = null;
+  let renderedDialogueCount = 0;
+  let callTimers = { adarsh: null, ashwin: null }; // timestamps when call became active
+  let animatingDialogue = false;
+  let dialogueQueue = [];
+  let alertTimeout = null;
+  let tracingAnimations = { adarsh: { phone: false, location: false }, ashwin: { phone: false, location: false } };
+
+  // ---- INIT ----
+  // Only initialize default state if none exists yet (don't wipe state from control panel)
+  if (!localStorage.getItem(STATE_KEY)) {
+    resetState();
+  }
+  prevState = getState();
+  // Track how many dialogues already exist so we render them instantly (no typewriter)
+  renderedDialogueCount = prevState.dialogues.length;
+  startClock();
+  startParticles();
+  startDataStreams();
+  renderExistingState(prevState);
+
+  // Listen for state changes
+  onStateChange((newState) => {
+    handleStateChange(prevState, newState);
+    prevState = JSON.parse(JSON.stringify(newState));
+  });
+
+  // Also poll every 500ms as backup
+  setInterval(() => {
+    const s = getState();
+    if (s.timestamp !== prevState.timestamp) {
+      handleStateChange(prevState, s);
+      prevState = JSON.parse(JSON.stringify(s));
+    }
+  }, 500);
+
+  // ---- CLOCK ----
+  function startClock() {
+    function tick() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('live-clock').textContent = `${h}:${m}:${s}`;
+      const opts = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+      document.getElementById('live-date').textContent = now.toLocaleDateString('en-IN', opts).toUpperCase();
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // ---- CALL DURATION TIMERS ----
+  setInterval(updateDurations, 1000);
+
+  function updateDurations() {
+    ['adarsh', 'ashwin'].forEach(key => {
+      const el = document.getElementById(`call-duration-${key}`);
+      if (callTimers[key]) {
+        const elapsed = Math.floor((Date.now() - callTimers[key]) / 1000);
+        const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const ss = String(elapsed % 60).padStart(2, '0');
+        el.textContent = `${mm}:${ss}`;
+      } else {
+        el.textContent = '00:00';
+      }
+    });
+  }
+
+  // ---- PARTICLES ----
+  function startParticles() {
+    const canvas = document.getElementById('particles-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    const count = 60;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        r: Math.random() * 1.5 + 0.5,
+        o: Math.random() * 0.3 + 0.05
+      });
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(0, 212, 255, ${p.o})`;
+        ctx.fill();
+      });
+
+      // Draw some connections
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = `rgba(0, 212, 255, ${0.03 * (1 - dist / 120)})`;
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+    animate();
+  }
+
+  // ---- DATA STREAMS ----
+  function startDataStreams() {
+    const ids = ['data-stream-calls', 'data-stream-dialogue', 'data-stream-info', 'data-stream-map', 'data-stream-dispatch'];
+    function randomHex(len) {
+      let s = '';
+      for (let i = 0; i < len; i++) s += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+      return s;
+    }
+    setInterval(() => {
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.textContent = `0x${randomHex(4)} ${randomHex(8)} ${randomHex(4)} ${randomHex(6)} ${randomHex(8)}`;
+        }
+      });
+    }, 200);
+  }
+
+  // ---- RENDER EXISTING STATE (on page load — no animations for existing dialogues) ----
+  function renderExistingState(state) {
+    renderSystemStatus(state);
+    renderCallCards(state);
+    renderCallerInfo(state);
+    renderIncomingOverlay(state);
+    renderMap(state);
+    renderDispatch(state);
+    renderAlert(state);
+    renderConference(state);
+    // Render existing dialogues instantly (no typewriter)
+    renderDialoguesInstant(state);
+  }
+
+  function renderDialoguesInstant(state) {
+    const container = document.getElementById('dialogue-container');
+    const idle = document.getElementById('dialogue-idle');
+    if (state.dialogues.length === 0) { idle.style.display = ''; return; }
+    idle.style.display = 'none';
+    state.dialogues.forEach(d => {
+      const msgEl = createDialogueElement(d);
+      const textEl = msgEl.querySelector('.dialogue-text');
+      textEl.textContent = d.text;
+      container.appendChild(msgEl);
+    });
+    container.scrollTop = container.scrollHeight;
+  }
+
+  // ---- HANDLE STATE CHANGE (DIFF) ----
+  function handleStateChange(prev, next) {
+    if (!prev) { renderExistingState(next); return; }
+
+    // System status
+    if (prev.systemOnline !== next.systemOnline) renderSystemStatus(next);
+
+    // Call status changes
+    ['adarsh', 'ashwin'].forEach(key => {
+      if (prev.calls[key].status !== next.calls[key].status) {
+        renderCallCard(key, next.calls[key]);
+        // Track timer start
+        if (next.calls[key].status === 'active' && prev.calls[key].status !== 'active' && prev.calls[key].status !== 'hold') {
+          callTimers[key] = Date.now();
+        }
+        if (next.calls[key].status === 'none') {
+          callTimers[key] = null;
+        }
+      }
+    });
+
+    // Incoming overlay
+    renderIncomingOverlay(next);
+
+    // Caller info reveal animations
+    ['adarsh', 'ashwin'].forEach(key => {
+      const prevCall = prev.calls[key];
+      const nextCall = next.calls[key];
+
+      if (prevCall.status !== nextCall.status) {
+        renderCallerInfoCard(key, nextCall);
+      }
+
+      if (!prevCall.callerIdRevealed && nextCall.callerIdRevealed) {
+        animateReveal(key, 'phone', nextCall.phone);
+      }
+      if (!prevCall.locationTracked && nextCall.locationTracked) {
+        animateReveal(key, 'location', nextCall.location);
+        // Show on map
+        renderMap(next);
+      }
+    });
+
+    // Merged calls
+    if (prev.mergedCalls !== next.mergedCalls) {
+      renderConference(next);
+      renderCallCards(next);
+    }
+
+    // Dispatch
+    if (prev.dispatchStatus !== next.dispatchStatus) renderDispatch(next);
+
+    // Alert
+    if (prev.alertMessage !== next.alertMessage) renderAlert(next);
+
+    // Map
+    if (prev.mapVisible !== next.mapVisible) renderMap(next);
+
+    // Dialogues
+    renderDialogues(next, false);
+  }
+
+  // ---- SYSTEM STATUS ----
+  function renderSystemStatus(state) {
+    const el = document.getElementById('system-status');
+    const text = document.getElementById('system-status-text');
+    if (state.systemOnline) {
+      el.classList.remove('offline');
+      text.textContent = 'SYSTEM ONLINE';
+    } else {
+      el.classList.add('offline');
+      text.textContent = 'SYSTEM OFFLINE';
+    }
+  }
+
+  // ---- CALL CARDS ----
+  function renderCallCards(state) {
+    ['adarsh', 'ashwin'].forEach(key => renderCallCard(key, state.calls[key]));
+  }
+
+  function renderCallCard(key, call) {
+    const card = document.getElementById(`call-card-${key}`);
+    const name = document.getElementById(`call-name-${key}`);
+    const badge = document.getElementById(`call-badge-${key}`);
+    const statusText = document.getElementById(`call-status-text-${key}`);
+
+    // Remove all status classes
+    card.classList.remove('status-incoming', 'status-active', 'status-hold', 'status-merged', 'visible');
+
+    if (call.status === 'none') {
+      card.classList.remove('visible');
+      return;
+    }
+
+    card.classList.add('visible');
+    card.classList.add(`status-${call.status}`);
+
+    name.textContent = call.callerIdRevealed ? call.name.toUpperCase() : `CALLER — ${call.name.toUpperCase()}`;
+
+    // Badge
+    badge.className = 'call-card-badge';
+    switch (call.status) {
+      case 'incoming':
+        badge.classList.add('badge-incoming');
+        badge.textContent = 'INCOMING';
+        statusText.textContent = 'Ringing...';
+        break;
+      case 'active':
+        badge.classList.add('badge-active');
+        badge.textContent = 'ACTIVE';
+        statusText.textContent = 'Connected';
+        break;
+      case 'hold':
+        badge.classList.add('badge-hold');
+        badge.textContent = 'ON HOLD';
+        statusText.textContent = 'Holding...';
+        break;
+      case 'merged':
+        badge.classList.add('badge-merged');
+        badge.textContent = 'MERGED';
+        statusText.textContent = 'Conference';
+        break;
+    }
+  }
+
+  // ---- CONFERENCE ----
+  function renderConference(state) {
+    const el = document.getElementById('conference-badge');
+    el.classList.toggle('visible', state.mergedCalls);
+  }
+
+  // ---- INCOMING OVERLAY ----
+  function renderIncomingOverlay(state) {
+    const overlay = document.getElementById('incoming-overlay');
+    const nameEl = document.getElementById('incoming-caller-name');
+
+    let incomingCaller = null;
+    ['adarsh', 'ashwin'].forEach(key => {
+      if (state.calls[key].status === 'incoming') {
+        incomingCaller = state.calls[key];
+      }
+    });
+
+    if (incomingCaller) {
+      nameEl.textContent = incomingCaller.callerIdRevealed ? incomingCaller.name.toUpperCase() : 'UNKNOWN CALLER';
+      overlay.classList.add('visible');
+    } else {
+      overlay.classList.remove('visible');
+    }
+  }
+
+  // ---- CALLER INFO ----
+  function renderCallerInfo(state) {
+    ['adarsh', 'ashwin'].forEach(key => renderCallerInfoCard(key, state.calls[key]));
+  }
+
+  function renderCallerInfoCard(key, call) {
+    const card = document.getElementById(`info-card-${key}`);
+    const nameEl = document.getElementById(`info-name-${key}`);
+    const riskEl = document.getElementById(`info-risk-${key}`);
+    const phoneEl = document.getElementById(`info-phone-${key}`);
+    const locEl = document.getElementById(`info-location-${key}`);
+    const coordsEl = document.getElementById(`info-coords-${key}`);
+
+    if (call.status === 'none') {
+      card.classList.remove('visible');
+      return;
+    }
+
+    card.classList.add('visible');
+    nameEl.textContent = call.callerIdRevealed ? call.name.toUpperCase() : `CALLER — ${call.name.toUpperCase()}`;
+
+    // Risk badge
+    riskEl.className = 'risk-badge';
+    riskEl.classList.add(call.riskLevel === 'high' ? 'risk-high' : 'risk-medium');
+    riskEl.textContent = call.riskLevel.toUpperCase();
+
+    // Phone
+    if (!tracingAnimations[key].phone) {
+      if (call.callerIdRevealed) {
+        phoneEl.textContent = call.phone;
+        phoneEl.classList.remove('value-hidden');
+      } else {
+        phoneEl.textContent = '••••  ••••  ••••';
+        phoneEl.classList.add('value-hidden');
+      }
+    }
+
+    // Location
+    if (!tracingAnimations[key].location) {
+      if (call.locationTracked) {
+        locEl.textContent = call.location;
+        locEl.classList.remove('value-hidden');
+        coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+      } else {
+        locEl.textContent = '••••••••••';
+        locEl.classList.add('value-hidden');
+        coordsEl.textContent = '--';
+      }
+    }
+  }
+
+  // ---- REVEAL ANIMATION ----
+  function animateReveal(key, field, value) {
+    const elId = field === 'phone' ? `info-phone-${key}` : `info-location-${key}`;
+    const el = document.getElementById(elId);
+
+    tracingAnimations[key][field] = true;
+
+    // Show tracing animation
+    el.innerHTML = `<span class="tracing-anim">${field === 'phone' ? 'TRACING...' : 'TRACKING...'}</span>`;
+    el.classList.remove('value-hidden');
+
+    setTimeout(() => {
+      // Reveal with typewriter
+      el.innerHTML = '';
+      el.classList.remove('value-hidden');
+      let idx = 0;
+      const interval = setInterval(() => {
+        if (idx <= value.length) {
+          el.textContent = value.substring(0, idx) + (idx < value.length ? '█' : '');
+          idx++;
+        } else {
+          clearInterval(interval);
+          el.textContent = value;
+          tracingAnimations[key][field] = false;
+
+          // Also update coords if location
+          if (field === 'location') {
+            const state = getState();
+            const call = state.calls[key];
+            const coordsEl = document.getElementById(`info-coords-${key}`);
+            coordsEl.textContent = `${call.lat.toFixed(4)}°N, ${call.lng.toFixed(4)}°E`;
+          }
+        }
+      }, 40);
+    }, 1500);
+  }
+
+  // ---- MAP ----
+  function renderMap(state) {
+    const container = document.getElementById('map-container');
+    const markerA = document.getElementById('map-marker-adarsh');
+    const markerB = document.getElementById('map-marker-ashwin');
+    const distLine = document.getElementById('map-distance-line');
+    const distLabel = document.getElementById('map-distance-label');
+    const line = document.getElementById('map-line');
+
+    // Calculate positions within map container
+    // Lat range: 12.92 to 12.98, Lng range: 77.56 to 77.66
+    const latMin = 12.92, latMax = 12.98;
+    const lngMin = 77.56, lngMax = 77.66;
+
+    function toPercent(lat, lng) {
+      const x = ((lng - lngMin) / (lngMax - lngMin)) * 100;
+      const y = (1 - (lat - latMin) / (latMax - latMin)) * 100;
+      return { x: Math.max(10, Math.min(90, x)), y: Math.max(10, Math.min(90, y)) };
+    }
+
+    const posA = toPercent(state.calls.adarsh.lat, state.calls.adarsh.lng);
+    const posB = toPercent(state.calls.ashwin.lat, state.calls.ashwin.lng);
+
+    // Position markers
+    markerA.style.left = posA.x + '%';
+    markerA.style.top = posA.y + '%';
+    markerB.style.left = posB.x + '%';
+    markerB.style.top = posB.y + '%';
+
+    // Show/hide markers based on locationTracked
+    const showA = state.calls.adarsh.locationTracked;
+    const showB = state.calls.ashwin.locationTracked;
+
+    markerA.classList.toggle('visible', showA);
+    markerB.classList.toggle('visible', showB);
+
+    // Distance line
+    if (showA && showB) {
+      line.setAttribute('x1', posA.x + '%');
+      line.setAttribute('y1', posA.y + '%');
+      line.setAttribute('x2', posB.x + '%');
+      line.setAttribute('y2', posB.y + '%');
+      distLine.classList.add('visible');
+      distLabel.classList.add('visible');
+      // Position label at midpoint
+      distLabel.style.left = ((posA.x + posB.x) / 2) + '%';
+      distLabel.style.top = ((posA.y + posB.y) / 2 - 4) + '%';
+      distLabel.style.transform = 'translate(-50%, -50%)';
+    } else {
+      distLine.classList.remove('visible');
+      distLabel.classList.remove('visible');
+    }
+  }
+
+  // ---- DISPATCH ----
+  function renderDispatch(state) {
+    const idle = document.getElementById('dispatch-idle');
+    const dispatching = document.getElementById('dispatch-dispatching');
+    const enroute = document.getElementById('dispatch-enroute');
+    const arrived = document.getElementById('dispatch-arrived');
+
+    // Hide all
+    idle.style.display = 'none';
+    dispatching.className = 'dispatch-hidden';
+    enroute.className = 'dispatch-hidden';
+    arrived.className = 'dispatch-hidden';
+
+    switch (state.dispatchStatus) {
+      case 'none':
+        idle.style.display = '';
+        break;
+      case 'dispatching':
+        dispatching.className = '';
+        dispatching.style.display = 'flex';
+        dispatching.style.flexDirection = 'column';
+        dispatching.style.alignItems = 'center';
+        dispatching.style.gap = '12px';
+        break;
+      case 'enroute':
+        enroute.className = '';
+        enroute.style.display = 'flex';
+        enroute.style.flexDirection = 'column';
+        enroute.style.alignItems = 'center';
+        enroute.style.gap = '12px';
+        break;
+      case 'arrived':
+        arrived.className = '';
+        arrived.style.display = 'flex';
+        arrived.style.flexDirection = 'column';
+        arrived.style.alignItems = 'center';
+        arrived.style.gap = '12px';
+        break;
+    }
+  }
+
+  // ---- ALERT BANNER ----
+  function renderAlert(state) {
+    const banner = document.getElementById('alert-banner');
+    if (state.alertMessage) {
+      banner.textContent = '⚠ ' + state.alertMessage + ' ⚠';
+      banner.classList.add('visible');
+      if (alertTimeout) clearTimeout(alertTimeout);
+      alertTimeout = setTimeout(() => {
+        banner.classList.remove('visible');
+      }, 5000);
+    } else {
+      banner.classList.remove('visible');
+    }
+  }
+
+  // ---- DIALOGUES ----
+  function renderDialogues(state) {
+    const container = document.getElementById('dialogue-container');
+    const idle = document.getElementById('dialogue-idle');
+
+    if (state.dialogues.length === 0) {
+      idle.style.display = '';
+      return;
+    }
+
+    idle.style.display = 'none';
+
+    // Get new dialogues
+    const newDialogues = state.dialogues.slice(renderedDialogueCount);
+    if (newDialogues.length === 0) return;
+
+    newDialogues.forEach(d => {
+      dialogueQueue.push(d);
+    });
+
+    renderedDialogueCount = state.dialogues.length;
+    processDialogueQueue();
+  }
+
+  function createDialogueElement(d) {
+    const msgEl = document.createElement('div');
+    msgEl.className = 'dialogue-msg';
+
+    const speaker = d.speaker ? d.speaker.toLowerCase() : '';
+    const isOperator = speaker === 'operator' || speaker === '181 operator';
+
+    if (d.type === 'system') msgEl.classList.add('type-system');
+    else if (d.type === 'alert') msgEl.classList.add('type-alert');
+    else if (d.type === 'trace') msgEl.classList.add('type-trace');
+    else if (d.type === 'dispatch') msgEl.classList.add('type-dispatch');
+    else if (isOperator) msgEl.classList.add('type-operator');
+    else msgEl.classList.add('type-caller');
+
+    if (d.type === 'normal') {
+      const speakerEl = document.createElement('div');
+      speakerEl.className = 'dialogue-speaker';
+      speakerEl.textContent = d.speaker;
+      msgEl.appendChild(speakerEl);
+    }
+
+    const textEl = document.createElement('div');
+    textEl.className = 'dialogue-text';
+    msgEl.appendChild(textEl);
+
+    return msgEl;
+  }
+
+  function processDialogueQueue() {
+    if (animatingDialogue || dialogueQueue.length === 0) return;
+
+    animatingDialogue = true;
+    const d = dialogueQueue.shift();
+    const container = document.getElementById('dialogue-container');
+
+    const msgEl = createDialogueElement(d);
+    const textEl = msgEl.querySelector('.dialogue-text');
+
+    container.appendChild(msgEl);
+    container.scrollTop = container.scrollHeight;
+
+    // Typewriter animation
+    const text = d.text;
+    let idx = 0;
+    const cursor = document.createElement('span');
+    cursor.className = 'typing-cursor';
+    textEl.appendChild(cursor);
+
+    const typeSpeed = Math.max(15, Math.min(30, 1500 / text.length)); // Adaptive speed
+
+    const typeInterval = setInterval(() => {
+      if (idx < text.length) {
+        // Insert character before cursor
+        const charNode = document.createTextNode(text[idx]);
+        textEl.insertBefore(charNode, cursor);
+        idx++;
+        container.scrollTop = container.scrollHeight;
+      } else {
+        clearInterval(typeInterval);
+        if (cursor.parentNode) cursor.parentNode.removeChild(cursor);
+        animatingDialogue = false;
+        processDialogueQueue();
+      }
+    }, typeSpeed);
+  }
+
+})();
+</script>
+
+</body>
+</html>
